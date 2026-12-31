@@ -1,3 +1,4 @@
+#| Packages: nix-neovim
 {
   pkgs,
   config,

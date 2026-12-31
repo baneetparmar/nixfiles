@@ -3,7 +3,7 @@
 #| the system closures, so updating it does not activate either machine.
 # Start in hosts/<arch>/<os>/<name>/default.nix to change one machine.
 # Its system modules select a home/<user>/<name>.nix profile. See README.md
-# for the two entry points and docs/src/modules.md for a worked example.
+# for the two entry points and docs/src/layout.md for a worked example.
 {
   description = "NixOS and nix-darwin hosts with Home Manager";
 

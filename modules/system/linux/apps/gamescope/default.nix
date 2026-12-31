@@ -1,3 +1,4 @@
+#| Packages: gamescope-wsi |
 #| Gamescope has its own output and refresh rate. Check its arguments
 #| alongside the Hyprland monitor and wallpaper when changing displays.
 { lib, config, namespace, pkgs, ... }:

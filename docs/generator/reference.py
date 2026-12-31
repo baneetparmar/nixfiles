@@ -1,11 +1,11 @@
 """Render public source comments and the same feature edges used by Nix."""
 from html import escape
-from itertools import groupby
+import re
 from pathlib import PurePosixPath
 from textwrap import dedent
 from urllib.parse import quote
 
-BLOB = "https://github.com/baneetparmar/nixfiles/blob/dev/"
+BLOB = "https://github.com/baneetparmar/nixfiles/blob/main/"
 
 
 def link(path, line=None):
@@ -31,48 +31,66 @@ def helpers(items):
     return "\n\n".join(pages)
 
 
-def notes(items):
-    """Treat #| comments as plain text, even if they contain HTML."""
-    groups = []
-    for folder, entries in groupby(sorted(items.items()), key=lambda item: item[0].split("/")[0]):
-        heading = folder if folder.endswith(".nix") else folder.capitalize()
-        groups.append(f"## {heading}")
-        for path, body in entries:
-            groups.append(f'<div class="note"><div class="source">{link(path)}</div>'
-                          f'<p>{escape(body)}</p></div>')
-    return "\n\n".join(groups)
+def annotate(rows, source):
+    """Read the optional first public line of a module as package examples."""
+    for row in rows:
+        row.update(packages=[], notes=[], presets=set(), paths=set())
+        for path in row['sources']:
+            note = source['notes'].get(path, '')
+            if note.startswith('Packages: '):
+                # Package lists end at a vertical bar or at the end of the note.
+                names, _, note = note[10:].partition(' | ')
+                for name in names.split():
+                    if not re.fullmatch(r'[a-zA-Z0-9_.+-]+', name):
+                        raise ValueError(f'Invalid package example in {path}: {name}')
+                    row['packages'].append(name)
+            if note:
+                row['notes'].append(note)
+        row['targets'] = {host['system'] for host in source['hosts'] if host['os'] in row['systems']}
 
 
 def architecture(hosts, rows):
-    sections = []
-    for host in sorted(hosts, key=lambda h: (h["os"] != "linux", h["hostname"])):
-        # Shared declarations can have the same name but different OS definitions.
-        index = {row["name"]: row for row in rows
-                 if row["scope"] == "system" and host["os"] in row["systems"]}
+    """Trace declared defaults. Never evaluate program settings or credentials."""
+    buttons, trees = [], []
+    for num, host in enumerate(sorted(hosts, key=lambda h: h['os'] != 'linux')):
+        index = {r['name']: r for r in rows
+                 if r['scope'] == 'system' and host['os'] in r['systems']}
+        title = escape(host['hostname'])
+        system = escape(host['system'])
+        buttons.append(f'<button aria-pressed="{str(num == 0).lower()}" aria-controls="host-{num}">'
+                       f'{system} <b> / {title}</b></button>')
 
-        def branch(paths, ancestors=()):
-            groups, leaves = [], []
-            for path in paths:
-                if path in ancestors:
-                    raise ValueError("Feature cycle " + " -> ".join((*ancestors, path)))
-                name = f"custom.{path}.enable"
-                if name not in index or index[name]["type"] != "boolean":
-                    raise ValueError(f'Unknown switch {name} for {host["hostname"]}')
-                item = index[name]
-                label = (f'<a href="options.html#{item["anchor"]}" '
-                         f'title="{escape(item["description"])}">{escape(path)}</a>')
-                if item.get("enables"):
-                    children = branch(item["enables"], (*ancestors, path))
-                    groups.append(f'<li class="branch">{label}{children}</li>')
-                else:
-                    leaves.append(label)
-            if leaves:
-                groups.append('<li class="leaves">' + "".join(leaves) + "</li>")
-            return '<ul>' + "".join(groups) + '</ul>'
+        def node(path, parents=()):
+            if path in parents:
+                raise ValueError('Feature cycle ' + ' -> '.join((*parents, path)))
+            key = f'custom.{path}.enable'
+            if key not in index or index[key]['type'] != 'boolean':
+                raise ValueError(f'Unknown switch {key} for {title}')
+            row = index[key]
+            chain = parents + (path,)
+            for parent in chain:
+                if parent.startswith(('archetypes.', 'suites.')):
+                    row['presets'].add(parent)
+                    row['paths'].add(host['system'] + '/' + parent)
+            children = ''.join(node(p, chain) for p in row.get('enables', []))
+            anchor = row['anchor']
+            if row['packages']:
+                children += '<li class="packages">' + ''.join(
+                    f'<a href="#{anchor}" title="Package in {escape(path)}">{escape(p)}</a>'
+                    for p in row['packages']) + '</li>'
+            label = f'<a class="edge" href="#{anchor}">{escape(path)}</a>'
+            if not children:
+                return f'<li>{label}</li>'
+            opened = ' open' if path.startswith('archetypes.') or path in (
+                'suites.desktop', 'desktops.niri') or host['os'] == 'darwin' else ''
+            return ('<li>'
+                    f'<a class="jump" aria-label="Inspect {escape(path)}" href="#{anchor}">↗</a>'
+                    f'<details{opened}><summary>{escape(path)}</summary><ul>{children}</ul></details></li>')
 
-        title, system = host["hostname"], host["system"]
-        tree = branch(host["features"]) if host["features"] else "<p>No preset selected.</p>"
-        sections.append(f'## {title}\n\n<div class="arch-map">'
-                        f'<div class="machine">{link(host["source"])}<strong>{escape(system)}</strong></div>'
-                        f'{tree}</div>')
-    return "\n\n".join(sections)
+        nodes = ''.join(node(path) for path in host['features'])
+        trees.append(f'<div class="tree" id="host-{num}"><strong>{title}</strong>'
+                     f'<ul>{nodes}</ul><small>{link(host["source"])}</small></div>')
+    return ('<div class="hostbar controls">' + ''.join(buttons) + '</div>'
+            '<div class="workspace"><div class="forest"><div class="strip">Feature tree'
+            '<button id="expand" class="controls">Expand all +</button></div>'
+            + ''.join(trees) + '</div><aside id="trace" aria-live="polite"></aside></div>')

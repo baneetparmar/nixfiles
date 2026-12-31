@@ -1,3 +1,4 @@
+#| Packages: libva intel-media-driver vulkan-tools
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

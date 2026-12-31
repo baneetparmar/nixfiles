@@ -1,3 +1,4 @@
+#| Packages: git
 { lib, config, namespace, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

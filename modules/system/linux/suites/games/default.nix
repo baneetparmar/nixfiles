@@ -1,3 +1,4 @@
+#| Packages: lutris mangohud winetricks wineWowPackages.stable wineWowPackages.waylandFull
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

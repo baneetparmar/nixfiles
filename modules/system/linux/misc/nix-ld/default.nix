@@ -1,3 +1,4 @@
+#| Packages: nix-ld libGL gtk2
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

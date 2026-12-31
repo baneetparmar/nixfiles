@@ -1,3 +1,4 @@
+#| Packages: hyprland xdg-desktop-portal-hyprland |
 #| Keep the compositor, portal and DarkWindow plugin on the same input.
 #| The session starts through UWSM. Keyboard shortcuts live in the home module.
 { lib, config, namespace, inputs, system, ... }:

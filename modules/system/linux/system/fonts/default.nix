@@ -1,3 +1,4 @@
+#| Packages: font-awesome fira-sans jetbrains-mono fantasque-sans-mono noto-fonts
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

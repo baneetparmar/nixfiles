@@ -1,3 +1,4 @@
+#| Packages: sddm
 {
   lib,
   config,

@@ -1,13 +1,12 @@
-"""Build a clean Material site from public option metadata and curated guides."""
+"""Build a self-contained guide from public Nix metadata and Markdown."""
 import argparse
 import json
 import re
-import subprocess
 import sys
 from html import escape
 from pathlib import Path
-from shutil import copyfile, rmtree
-from tempfile import TemporaryDirectory
+
+import markdown
 
 HERE = Path(__file__).resolve().parent
 # A Nix build copies this script and its support files separately.
@@ -15,7 +14,7 @@ if (HERE / "generator").is_dir():
     sys.path.insert(0, str(HERE / "generator"))
 import reference
 
-OS = {"linux": "Linux", "darwin": "macOS"}
+OS = {"linux": "NixOS", "darwin": "macOS"}
 SCOPES = {"system": "System", "home": "Home Manager"}
 
 
@@ -42,123 +41,91 @@ def records(data):
             }
 
 
-def card(row):
-    name, scope, systems = row["name"], row["scope"], row["systems"]
-    if not re.fullmatch(r"[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+", name):
-        raise ValueError(f"Unsupported option name {name!r}")
-    anchor = row["anchor"]
-    sources = []
-    for src in row["sources"]:
-        if not re.fullmatch(r"modules/[\w/-]+/default\.nix", src):
-            raise ValueError(f"Non-module path in {name}")
-        sources.append(reference.link(src))
-    if not sources:
-        raise ValueError(f"No source for {name}")
-    value = row.get("example")
-    if row["type"] == "boolean":
-        value = "false" if row["default"] == "true" else "true"
-    sample = ""
-    if value is not None:
-        code = escape(f"{name} = {value};")
-        sample = (f'<div class="sample"><code>{code}</code>'
-                  '<button type="button" hidden>Copy</button></div>')
-    default = escape(row["default"] or "Withheld")
-    note = "".join(f'<p class="source-note">{escape(body)}</p>' for body in row["notes"])
-    return f'''<details class="record" data-layer="{scope}" data-os="{' '.join(systems)}">
-<summary><h2 id="{anchor}">{name}</h2><span class="badge">{row["platform"]}</span></summary>
-<div class="record-body">
-<p>{escape(row["description"])}</p>{note}
-<div class="facts"><span>Scope <b>{SCOPES[scope]}</b></span><span>Type <b>{escape(row['type'])}</b></span><span>Default <code>{default}</code></span></div>
-{sample}
-<div class="source">{' · '.join(sources)} <a href="#{anchor}" aria-label="Link to {name}">#</a></div>
-</div>
-</details>'''
+def card(row, number):
+    name = row['name']
+    if not re.fullmatch(r'custom[.][A-Za-z0-9_.-]+', name):
+        raise ValueError(name)
+    example = row.get('example')
+    if row['type'] == 'boolean':
+        example = 'false' if row['default'] == 'true' else 'true'
+    sample = f'<pre><code>{escape(name + " = " + example + ";")}</code></pre>' if example else ''
+    packages = ' '.join(f'<mark>{escape(p)}</mark>' for p in row['packages'])
+    if packages:
+        packages = '<small>Package examples</small><p>' + packages + '</p>'
+    notes = ''.join(f'<p>{escape(n)}</p>' for n in row['notes'])
+    files = ' '.join(reference.link(f) for f in row['sources'])
+    attrs = ' '.join(f'data-{k}="{escape(" ".join(sorted(row[k])))}"' for k in ('targets', 'paths'))
+    return f"""<details class="record" id="{row['anchor']}" {attrs} data-scope="{row['scope']}">
+<summary><small>{number:03}</small><b>{name}</b><small>{row['platform']}</small><small>{SCOPES[row['scope']]}</small></summary>
+<div class="body"><p>{escape(row['description'])}</p>{notes}
+<small>Type / {escape(row['type'])}　 Default / {escape(row['default'] or 'Withheld')}</small>
+{sample}{packages}<div class="source">{files}</div></div></details>"""
 
 
-def generate(src, rows, source):
-    panels = []
-    for scope, title in SCOPES.items():
-        entries = [card(row) for row in rows if row["scope"] == scope]
-        panels.append(f'<div class="group" data-group="{scope}"><h3>{title}</h3>\n'
-                      + "\n".join(entries) + "\n</div>")
-    substitutions = {
-        "HELPERS": reference.helpers(source["helpers"]),
-        "NOTES": reference.notes(source["notes"]),
-        "ARCHITECTURE": reference.architecture(source["hosts"], rows),
-        "OPTIONS": "\n".join(panels),
-        "COUNT": str(len(rows)),
-        "LINUX_COUNT": str(sum("linux" in row["systems"] for row in rows)),
-        "MAC_COUNT": str(sum("darwin" in row["systems"] for row in rows)),
-    }
-    for page in src.glob("*.md"):
-        text = page.read_text(encoding="utf-8")
-        for key, value in substitutions.items():
-            text = text.replace("@@" + key + "@@", value)
-        page.write_text(text, encoding="utf-8")
+def select(key, label, options):
+    values = ''.join(f'<option value="{escape(k)}">{escape(v)}</option>' for k, v in options.items())
+    return f'<label>{label}<select id="{key}"><option value="">All</option>{values}</select></label>'
 
 
-def finish_site(out, rows):
-    # The Material crawler groups <details> bodies under the parent section.
-    # Index each option once so a description search opens the correct card.
-    search = out / "search/search_index.json"
-    index = json.loads(search.read_text(encoding="utf-8"))
-    index["docs"] = [
-        entry for entry in index["docs"] if not entry["location"].startswith("options.html#")
-    ]
-    for row in rows:
-        context = SCOPES[row["scope"]] + " · " + row["platform"]
-        index["docs"].append({
-            "location": "options.html#" + row["anchor"],
-            "title": row["name"],
-            "text": context + " · " + escape(" ".join([row["description"], *row["notes"]]), quote=False),
-        })
-    search.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-
-    # English search is included in the worker. Extra dictionaries and
-    # development source maps take up most of the static archive.
-    assets = out / "assets"
-    languages = assets / "javascripts/lunr"
-    if index["config"]["lang"] == ["en"] and languages.is_dir():
-        rmtree(languages)
-    for source_map in assets.rglob("*.map"):
-        source_map.unlink()
-    # With no fixed site URL the sitemap is empty and the generated error
-    # page assumes the domain root. Let the static host handle missing pages.
-    for name in ("404.html", "sitemap.xml", "sitemap.xml.gz"):
-        (out / name).unlink(missing_ok=True)
+def catalogue(rows):
+    arches = sorted({t.rsplit('-', 1)[0] for r in rows for t in r['targets']})
+    presets = sorted({p for r in rows for p in r['presets']})
+    filters = (select('arch', 'CPU architecture', {a:a for a in arches})
+               + select('system', 'System', {'linux':'NixOS', 'darwin':'macOS'})
+               + select('scope', 'Scope', SCOPES)
+               + select('preset', 'Preset', {p:p for p in presets}))
+    cards = ''.join(card(row, i) for i, row in enumerate(rows, 1))
+    return f"""<form id="filters" class="controls">
+<label>Search<input type="search" id="query" placeholder="Name, package or note…" autocomplete="off"></label>
+{filters}<button type="button">Reset ×</button></form>
+<div class="strip"><span id="count" role="status">{len(rows)} options</span>
+<div class="controls"><button id="list" aria-pressed="true">List</button>
+<button id="grid" aria-pressed="false">Grid</button></div></div>
+<div id="records">{cards}</div>"""
 
 
-def main():
+def render(text):
+    return markdown.markdown(text, extensions=['fenced_code', 'tables'])
+
+
+def build(src, data, source):
+    rows = list(records(data))
+    reference.annotate(rows, source)
+    tree = reference.architecture(source['hosts'], rows)
+    notes = ''.join(f'<details class="note"><summary>{escape(path)}</summary><p>{escape(body)}</p>'
+                    f'{reference.link(path)}</details>' for path, body in source['notes'].items()
+                    if not body.startswith('Packages: '))
+    parts = dict(TREE=tree, OPTIONS=catalogue(rows), HELPERS=render(reference.helpers(source['helpers'])),
+                 COUNT=str(len(rows)), HOSTS=f"{len(source['hosts']):02}", FUNCTIONS=str(len(source['helpers'])), NOTES=notes)
+    for name in ('install', 'sops', 'layout'):
+        parts[name.upper()] = render((src / f'{name}.md').read_text(encoding='utf-8'))
+    for key, filename in [('CSS','guide.css'), ('JS','guide.js')]:
+        parts[key] = (src / filename).read_text(encoding='utf-8')
+    template = (src / 'page.html').read_text(encoding='utf-8')
+    return re.sub(r'@@([A-Z]+)@@', lambda m: parts[m[1]], template)
+
+
+# Keep existing bookmarks, including deep links to individual options.
+ALIASES = {
+    'architecture': 'architecture', 'modules': 'layout', 'notes': 'layout',
+    'setup': 'install', 'linux': 'install', 'mac': 'install', 'niri': 'install',
+    'recovery': 'install', 'shell': 'install', 'publish': 'layout',
+    'options': 'modules', 'access': 'sops', 'helpers': 'helpers'
+}
+
+if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("metadata", type=Path)
-    parser.add_argument("public", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--source", type=Path, default=HERE / "src")
-    parser.add_argument("--config", type=Path, default=HERE / "mkdocs.yml")
+    for key in ('metadata', 'public', 'output'):
+        parser.add_argument(key, type=Path)
+    parser.add_argument('--source', type=Path, default=HERE / 'src')
     args = parser.parse_args()
-    out = args.output.resolve()
-    if out.exists():
-        parser.error("Use a fresh output path so an existing directory is never cleaned.")
-    data = json.loads(args.metadata.read_text(encoding="utf-8"))
-    with TemporaryDirectory() as temp:
-        root = Path(temp)
-        src = root / "src"
-        src.mkdir()
-        copyfile(args.config, root / "mkdocs.yml")
-        for path in args.source.iterdir():
-            if path.is_symlink() or not path.is_file():
-                raise ValueError(f"Expected a regular guide file: {path.name}")
-            if path.suffix == ".md" or path.name in {"guide.css", "options.js", "layers.svg", "NOTICE.txt"}:
-                copyfile(path, src / path.name)
-        rows = list(records(data))
-        public = json.loads(args.public.read_text(encoding="utf-8"))
-        for row in rows:
-            row["notes"] = [public["notes"][path] for path in row["sources"] if path in public["notes"]]
-        generate(src, rows, public)
-        subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict", "--site-dir", str(out)],
-                       cwd=root, check=True)
-        finish_site(out, rows)
-
-
-if __name__ == "__main__":
-    main()
+    page = build(args.source, json.loads(args.metadata.read_text()), json.loads(args.public.read_text()))
+    args.output.mkdir()
+    (args.output / 'index.html').write_text(page, encoding='utf-8')
+    for old, section in ALIASES.items():
+        target = f'index.html#{section}'
+        (args.output / f'{old}.html').write_text(
+            '<!doctype html><meta charset="utf-8"><title>Nixfiles</title>'
+            f'<script>location.replace("index.html"+(/^#(home|system)-/.test(location.hash)?location.hash:"#{section}"))</script>'
+            f'<meta http-equiv="refresh" content="0;url={target}"><a href="{target}">Open guide</a>',
+            encoding='utf-8')

@@ -1,3 +1,4 @@
+#| Packages: git curl wget
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

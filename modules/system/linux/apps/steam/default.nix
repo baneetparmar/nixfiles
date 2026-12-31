@@ -1,3 +1,4 @@
+#| Packages: steam protontricks |
 #| Steam requests ports for Remote Play and local transfers. Review both
 #| firewall switches when changing how this machine shares games.
 {

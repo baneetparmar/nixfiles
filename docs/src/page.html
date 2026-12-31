@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nixfiles — Architecture</title>
+<meta name="description" content="Explore the NixOS and nix-darwin hosts, their module trees, installation steps, SOPS keys and library helpers.">
+<style>@@CSS@@</style>
+</head>
+<body>
+<div class="paper">
+<header>
+<a class="wordmark" href="#architecture">NIXFILES</a>
+<nav aria-label="Documentation">
+<a href="#architecture">Architecture</a><a href="#install">Installation</a>
+<a href="#modules">Modules [@@COUNT@@]</a><a href="#sops">SOPS</a><a href="#helpers">Helpers [@@FUNCTIONS@@]</a>
+</nav>
+<div class="external"><time></time><a class="dark" href="https://github.com/baneetparmar/nixfiles">GitHub ↗</a></div>
+</header>
+<main>
+<section id="architecture" data-title="Architecture">
+<div class="hero">
+<div><small>01 / 05　 •　 System layout</small>
+<h1>Architecture</h1>
+<p>Trace a system from host to archetype, suite, module and package. Open a branch to see what it enables.</p>
+<a class="dark" href="#modules">Search modules ↗</a> <a class="plain" href="#install">[ Install guide → ]</a></div>
+<div class="art" aria-hidden="true"><div class="stack">
+<i></i><i></i><i></i><div class="file">
+<div>FIG. 01 <span>FLAKE.NIX</span></div>
+<strong>System map</strong>
+<div>01　 Hosts <span>@@HOSTS@@</span></div>
+<div>02　 Modules <span>@@COUNT@@</span></div>
+<div>03　 Helpers <span>@@FUNCTIONS@@</span></div>
+<b> NIXFILES ↗ </b></div></div></div>
+</div>
+<div class="strip">Host explorer <a href="#layout">[ Repository layout ↓ ]</a></div>
+@@TREE@@
+<p class="caption">These are preset defaults before host overrides. Package examples come from marked source comments. Select ↗ or a leaf to inspect its option.</p>
+<article id="layout">@@LAYOUT@@<details class="notes"><summary>Source notes</summary>@@NOTES@@</details></article>
+</section>
+<section id="install" data-title="Installation">
+<div class="intro"><small>02 / 05　 •　 Deployment</small><h1>Installation</h1><p>Build and test a configuration on an existing NixOS or Intel macOS system.</p></div>
+<article>@@INSTALL@@</article></section>
+<section id="modules" data-title="Modules">
+<div class="intro"><small>03 / 05　 •　 Option index</small><h1>Modules<sup>[@@COUNT@@]</sup></h1>
+<p>Search the options declared by system and Home Manager modules. Preset filters follow the system tree before overrides.</p></div>
+@@OPTIONS@@</section>
+<section id="sops" data-title="SOPS">
+<div class="intro"><small>04 / 05　 •　 Secrets</small><h1>SOPS</h1><p>Keep the encrypted file in Git and the private age identity on the machine.</p></div>
+<div class="flow">
+<div><small>01 / Git</small><b>secrets.yaml</b>Encrypted values</div>
+<div><small>02 / Host</small><b>age identity</b>Private key outside Git</div>
+<div><small>03 / Activation</small><b>sops-nix</b>Decrypts into runtime files</div>
+<div><small>04 / User</small><b>Home Manager</b>SSH links and Nix includes</div>
+</div>
+<article>@@SOPS@@</article></section>
+<section id="helpers" data-title="Helpers">
+<div class="intro"><small>05 / 05　 •　 Library</small><h1>Helpers<sup>[@@FUNCTIONS@@]</sup></h1><p>Functions and constants in <code>lib.custom</code>, documented alongside their definitions.</p></div>
+<label class="controls find">Find a helper<input id="helper-search" type="search" placeholder="Try mkFeature or homeDir"></label>
+<div class="strip" id="helper-count" role="status">@@FUNCTIONS@@ helpers</div>
+<article class="functions">@@HELPERS@@</article></section>
+</main>
+<footer><a href="#architecture">Nixfiles / Configuration reference</a><button id="top" class="controls">Back to top ↑</button></footer>
+</div>
+<script>@@JS@@</script>
+</body></html>

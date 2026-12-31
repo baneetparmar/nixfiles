@@ -1,3 +1,4 @@
+#| Packages: pavucontrol pulsemixer easyeffects
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

@@ -1,3 +1,4 @@
+#| Packages: appimage-run
 { lib, config, namespace, pkgs, ... }:
 lib.${namespace}.mkFeature {
   inherit config namespace;

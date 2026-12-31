@@ -1,5 +1,5 @@
 # Only explicitly public comments and host selections cross this boundary.
-# Do not pass the whole checkout, runtime config or secret files to MkDocs.
+# Do not pass the whole checkout, runtime config or secret files to the renderer.
 { lib, custom, hosts, root ? ../. }:
 let
   entries = dir:

@@ -1,3 +1,4 @@
+#| Packages: niri xwayland-satellite |
 #| NixOS supplies the compositor and screen sharing. Home Manager supplies
 #| the KDL file and session tools. The X11 bridge starts on demand.
 { lib, config, namespace, pkgs, ... }:
