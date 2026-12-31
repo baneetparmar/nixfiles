@@ -10,6 +10,8 @@ stdenv.mkDerivation rec {
   pname = "fdm";
   version = "6.29.1";
 
+  # The upstream "latest" URL can change in place. Check the downloaded
+  # release and update the version and hash together when upgrading.
   src = fetchurl {
     url = "https://files2.freedownloadmanager.org/6/latest/freedownloadmanager.deb";
     hash = "sha256-HHrwD1txyVdNvXXeDr/FxfjnJDTEo2BtQanB0CiEpH4=";
@@ -25,7 +27,7 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = with pkgs; [
     dpkg
-    wrapGAppsHook
+    wrapGAppsHook3
     autoPatchelfHook
     qt6.wrapQtAppsHook
   ];

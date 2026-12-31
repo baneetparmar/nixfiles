@@ -1,0 +1,23 @@
+* {
+  font-family: "Fantasque Sans Mono", monospace;
+  font-size: 15px;
+  border: none;
+  min-height: 0;
+}
+window#waybar {
+  background: #10172c;
+  color: #d9e7ff;
+}
+#workspaces, #clock, #tray, #network, #wireplumber {
+  margin: 6px 0;
+  padding: 3px 10px;
+  border-radius: 9px;
+  background: #1d2944;
+}
+#workspaces { margin-left: 10px; }
+#workspaces button { padding: 1px 9px; color: #b9c7e9; border-radius: 6px; }
+#workspaces button.active { color: #10172c; background: #83d9ff; }
+#workspaces button.urgent { background: #fa8ba9; color: #10172c; }
+#clock { color: #b8b6ff; font-weight: bold; }
+#wireplumber.muted, #network.disconnected { color: #fa8ba9; }
+#tray { margin-right: 10px; }

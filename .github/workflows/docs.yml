@@ -1,0 +1,48 @@
+name: Documentation
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+      - name: Check Nix helpers and validate the Niri session
+        run: nix build --no-link --no-write-lock-file .#checks.x86_64-linux.library .#checks.x86_64-linux.niri
+      - name: Generate and test the public guide
+        run: |
+          site="$(nix build .#docs --no-write-lock-file --no-link --print-out-paths)"
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R "$site"/. "$RUNNER_TEMP/site/"
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.PUBLISH_DOCS == 'true'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.PUBLISH_DOCS == 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy guide
+        id: deployment
+        uses: actions/deploy-pages@v4
